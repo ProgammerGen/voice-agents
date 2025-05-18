@@ -1,0 +1,104 @@
+{
+  "name": "eva",
+  "productName": "EVA",
+  "version": "0.0.1",
+  "description": "Voice-controlled automation app",
+  "main": "main.js",
+  "scripts": {
+    "start": "set \"NODE_ENV=development\" && npm run build-native && npx electron .",
+    "dev": "set \"NODE_ENV=development\" && npm run build-native && npx electron .",
+    "prebuild": "node build-python.js && npm run build-native",
+    "build": "set \"NODE_ENV=production\" && node build-python.js && npm run build-native && electron-builder -mwl",
+    "build:win": "set \"NODE_ENV=production\" && node build-python.js && npm run build-native && electron-builder --win",
+    "build:mac": "export NODE_ENV=production && node build-python.js && npm run build-native && electron-builder --mac",
+    "build:mac:universal": "export NODE_ENV=production && node build-python.js && npm run build-native && electron-builder --mac --universal",
+    "build:linux": "set \"NODE_ENV=production\" && node build-python.js && npm run build-native && electron-builder --linux",
+    "install": "node-gyp rebuild",
+    "build-native": "node build-native.js",
+    "test-native": "node test-native-module.js",
+    "verify-native": "electron verify-packaged-module.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "dmg-license": "^1.0.11",
+    "electron": "latest",
+    "electron-builder": "latest"
+  },
+  "dependencies": {
+    "axios": "^1.8.4",
+    "node-addon-api": "^7.1.1",
+    "ws": "latest"
+  },
+  "build": {
+    "artifactName": "EVA.${ext}",
+    "appId": "com.example.eva",
+    "files": [
+      "**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../python-backend/dist/",
+        "to": "./",
+        "filter": [
+          "eva*"
+        ]
+      },
+      {
+        "from": "../python-backend/.env",
+        "to": ".env"
+      },
+      {
+        "from": "build/Release/native_paste.node",
+        "to": "./native_paste.node"
+      }
+    ],
+    "asarUnpack": [
+      "build/Release/native_paste.node"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "assets/icon.icns",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "EVA needs access to your microphone for voice commands.",
+        "NSAppleEventsUsageDescription": "EVA needs to control other applications to execute your voice commands."
+      }
+    },
+    "linux": {
+      "target": "AppImage"
+    },
+    "nsis": {
+      "installerIcon": "assets/installer.ico",
+      "uninstallerIcon": "assets/uninstaller.ico",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "dmg": {
+      "sign": false,
+      "contents": [
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
+  }
+}
