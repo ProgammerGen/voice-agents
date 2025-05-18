@@ -1,0 +1,3 @@
+[submodule "electron-app/lib/nut.js"]
+	path = electron-app/lib/nut.js
+	url = https://github.com/nut-tree/nut.js.git
