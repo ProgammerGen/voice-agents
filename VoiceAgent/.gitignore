@@ -1,0 +1,10 @@
+.venv
+venv
+.env
+__pycache__
+combined_output.wav
+.vscode
+*.wav
+models/
+*.wav
+.qodo
