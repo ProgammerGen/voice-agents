@@ -1,4 +1,3 @@
-<!-- Development commit 0 -->
 # Custom Voice Context for SesameAI TTS Runner
 
 This document explains how to prepare and use custom voice reference audio with the `runme.py` script, which now features automatic transcription and caching.
