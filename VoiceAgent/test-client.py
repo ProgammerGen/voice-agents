@@ -1,4 +1,3 @@
-# Development commit 0
 #!/usr/bin/env python3
 """
 Test script for the SesameAI TTS API streaming endpoint.
