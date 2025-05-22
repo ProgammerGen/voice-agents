@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Eva</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';">
+  <style>
+    /* Define CSS custom properties for voice reactivity */
+    :root {
+      --voice-energy: 0;
+      --border-width: 1px;
+      --glow-size-1: 5px;
+      --glow-size-2: 10px;
+      --glow-opacity-1: 0.5;
+      --glow-opacity-2: 0.3;
+    }
+    
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #1e1e1e;
+      color: #e0e0e0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+      height: 100%;
+      width: 100%;
+    }
+
+    /* Add styles for minimal mode window glow */
+    body.minimal-mode {
+      border-bottom: 1px solid rgba(139, 92, 246, 0.9);
+      box-shadow: 0 1px 15px rgba(139, 92, 246, 0.6),
+                  0 0 30px rgba(139, 92, 246, 0.4),
+                  0 0 50px rgba(139, 92, 246, 0.2);
+      background: #1e1e1e;
+      transition: border-bottom-width 0.2s ease, box-shadow 0.2s ease, background-position 0s linear;
+    }
+
+    /* Platform-specific styles for minimal mode */
+    /* For macOS (darwin) */
+    body.minimal-mode.darwin {
+      /* Reset any existing styles */
+      border: none !important;
+      box-shadow: none !important;
+      position: relative;
+      border-radius: 8px;  /* Match macOS window corner radius */
+      overflow: visible;
+    }
+
+    /* Create a full-window glow wrapper */
+    body.minimal-mode.darwin::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      border-radius: 8px;  /* Match macOS window corner radius */
+      pointer-events: none;
+      z-index: 9999;  /* Ensure it's above everything */
+      border: 2px solid rgba(139, 92, 246, 0.9);
+      box-shadow: 0 0 15px 5px rgba(139, 92, 246, 0.8),
+                  0 0 25px 8px rgba(139, 92, 246, 0.7),
+                  0 0 35px 12px rgba(139, 92, 246, 0.6);
+      transition: all 0.2s ease;
+    }
+
+    body.minimal-mode.active.darwin::before {
+      border: 3px solid rgba(139, 92, 246, 1.0);
+      box-shadow: 0 0 20px 8px rgba(139, 92, 246, 1.0),
+                  0 0 30px 12px rgba(139, 92, 246, 0.9),
+                  0 0 40px 16px rgba(139, 92, 246, 0.8),
+                  0 0 50px 20px rgba(139, 92, 246, 0.7);
+    }
+
+    /* Keep title bar background but remove any borders/shadows */
+    body.minimal-mode.darwin .title-bar {
+      background: linear-gradient(180deg, 
+        rgba(35, 35, 35, 0.98) 0%,
+        rgba(28, 28, 28, 0.98) 100%);
+      border: none;
+      box-shadow: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Processing state */
+    body.minimal-mode.processing.darwin::before {
+      border: 1px solid rgba(139, 92, 246, 0.2);
+      box-shadow: none;
+      transition: all 0.2s ease;
+    }
+
+    /* Add processing indicator */
+    body.minimal-mode.processing.darwin::after {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: -20%;
+      width: 20%;
+      height: 2px;
+      background: linear-gradient(
+        90deg,
+        rgba(139, 92, 246, 0) 0%,
+        rgba(139, 92, 246, 1) 50%,
+        rgba(139, 92, 246, 0) 100%
+      );
+      animation: processingSlide 3s ease-in-out infinite;
+      z-index: 10000;
+      pointer-events: none;
+    }
+
+    /* Complete state */
+    body.minimal-mode.complete.darwin::before {
+      border: 2px solid rgba(46, 204, 113, 0.8);
+      box-shadow: 0 0 15px rgba(46, 204, 113, 0.5),
+                  0 0 30px rgba(46, 204, 113, 0.3);
+      transition: all 0.2s ease;
+    }
+
+    /* For Windows and other platforms, keep the existing styles */
+    body.minimal-mode:not(.darwin) {
+      border-bottom: 1px solid rgba(139, 92, 246, 0.9);
+      box-shadow: 0 1px 15px rgba(139, 92, 246, 0.6),
+                  0 0 30px rgba(139, 92, 246, 0.4),
+                  0 0 50px rgba(139, 92, 246, 0.2);
+      transition: border-bottom-width 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    body.minimal-mode.active:not(.darwin) {
+      border-bottom: 2px solid rgba(139, 92, 246, 1);
+      box-shadow: 0 2px 25px rgba(139, 92, 246, 0.8),
+                  0 0 50px rgba(139, 92, 246, 0.6),
+                  0 0 80px rgba(139, 92, 246, 0.4);
+      transition: border-bottom-width 0.1s ease, box-shadow 0.1s ease;
+      animation: streamingGlow 2s ease-in-out infinite;
+    }
+
+    /* Add keyframes animation for streamingGlow */
+    @keyframes streamingGlow {
+      0%, 100% {
+        box-shadow: 0 2px 25px rgba(139, 92, 246, 0.8),
+                    0 0 50px rgba(139, 92, 246, 0.6),
+                    0 0 80px rgba(139, 92, 246, 0.4);
+      }
+      50% {
+        box-shadow: 0 2px 15px rgba(139, 92, 246, 0.6),
+                    0 0 30px rgba(139, 92, 246, 0.4),
+                    0 0 50px rgba(139, 92, 246, 0.2);
+      }
+    }
+
+    /* Add keyframes for the processing animation */
+    @keyframes processingSlide {
+      0%, 100% {
+        left: -20%;
+      }
+      50% {
+        left: 100%;
+      }
+    }
+
+    /* Hide recording indicator in minimal mode */
+    body.minimal-mode .recording-indicator {
+      display: none;
+    }
+
+    body.minimal-mode.processing {
+      position: relative;
+      border-bottom: 1px solid rgba(139, 92, 246, 0.2);
+      box-shadow: none;
+      animation: none;
+      background: #1e1e1e;
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+
+    body.minimal-mode.processing::before {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: -20%;
+      width: 20%;
+      height: 2px;
+      background: linear-gradient(
+        90deg,
+        rgba(139, 92, 246, 0) 0%,
+        rgba(139, 92, 246, 1) 50%,
+        rgba(139, 92, 246, 0) 100%
+      );
+      animation: processingSlide 3s ease-in-out infinite;
+      z-index: 1;
+    }
+
+    body.minimal-mode.complete {
+      border-bottom: 2px solid rgba(46, 204, 113, 0.8);
+      box-shadow: 0 1px 12px rgba(46, 204, 113, 0.5),
+                  0 0 20px rgba(46, 204, 113, 0.3),
+                  0 0 40px rgba(46, 204, 113, 0.15);
+      animation: none;
+      transition: border-bottom-width 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .title-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 30px;
+      background: linear-gradient(180deg, 
+        rgba(35, 35, 35, 0.98) 0%,
+        rgba(28, 28, 28, 0.98) 100%);
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      -webkit-app-region: drag;
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2),
+                  0 1px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+      padding-left: 6px;
+    }
+
+    .title {
+      font-size: 12px;
+      color: #888;
+      -webkit-app-region: drag;
+      padding: 0 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .settings-group {
+      position: relative;
+      margin-right: 4px;
+    }
+
+    .settings-button {
+      -webkit-app-region: no-drag;
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 12px;
+      opacity: 0.5;
+      transition: opacity 0.2s ease;
+      z-index: 1000;
+      pointer-events: auto;
+      background: transparent;
+    }
+
+    .settings-button:hover {
+      opacity: 1;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
+    }
+
+    .settings-button:active {
+      transform: translateY(0);
+      opacity: 0.8;
+    }
+
+    .settings-menu {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      background: #2a2a2a;
+      border-radius: 6px;
+      padding: 8px;
+      margin-top: 4px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      display: none;
+      z-index: 1000;
+      pointer-events: auto;
+      min-width: 200px;
+    }
+
+    .settings-menu.visible {
+      display: block;
+    }
+
+    .settings-item {
+      padding: 8px;
+      white-space: nowrap;
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #e0e0e0;
+    }
+
+    .toggle-label input {
+      display: none;
+    }
+
+    .toggle-slider {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      background: #444;
+      border-radius: 10px;
+      transition: background 0.2s ease;
+    }
+
+    .toggle-slider:before {
+      content: '';
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: white;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s ease;
+    }
+
+    .toggle-label input:checked + .toggle-slider {
+      background: #4CAF50;
+    }
+
+    .toggle-label input:checked + .toggle-slider:before {
+      transform: translateX(16px);
+    }
+
+    .close-button {
+      -webkit-app-region: no-drag;
+      width: 16px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: rgba(255, 255, 255, 0.4);
+      transition: all 0.2s ease;
+      font-size: 12px;
+      background: transparent;
+      margin-left: 8px;
+      line-height: 1;
+      padding-bottom: 1px;
+    }
+
+    .close-button:hover {
+      color: #ff4444;
+      text-shadow: 0 0 8px rgba(255, 68, 68, 0.6);
+    }
+
+    .close-button:active {
+      color: #ff2222;
+      text-shadow: 0 0 4px rgba(255, 68, 68, 0.4);
+    }
+
+    /* Add a subtle line above the toolbar in minimal mode */
+    body.minimal-mode .title-bar {
+      border-top: 1px solid rgba(139, 92, 246, 0.1);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2),
+                  0 1px 6px rgba(0, 0, 0, 0.1),
+                  0 -1px 8px rgba(139, 92, 246, 0.1);
+    }
+
+    body.minimal-mode.processing .title-bar {
+      border-top-color: rgba(52, 152, 219, 0.1);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2),
+                  0 1px 6px rgba(0, 0, 0, 0.1),
+                  0 -1px 8px rgba(52, 152, 219, 0.1);
+    }
+
+    body.minimal-mode.complete .title-bar {
+      border-top-color: rgba(46, 204, 113, 0.1);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2),
+                  0 1px 6px rgba(0, 0, 0, 0.1),
+                  0 -1px 8px rgba(46, 204, 113, 0.1);
+    }
+
+    .container {
+      padding: 30px 15px 15px;
+      height: auto;
+      overflow: visible;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      transition: opacity 0.3s ease, height 0.3s ease;
+      pointer-events: none;
+      height: 0;
+      margin: 0;
+    }
+
+    .container.visible {
+      opacity: 1;
+      pointer-events: auto;
+      height: auto;
+    }
+
+    .container.content-enabled {
+      height: auto;
+      margin-top: 10px;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .recording-indicator {
+      width: 5px;
+      height: 5px;
+      background: #666;
+      transition: all 0.2s ease;
+      border-radius: 50%;
+      transform-origin: left center;
+    }
+
+    .recording-indicator.active {
+      background: rgb(255, 68, 68);
+      border-radius: 2px;
+      transition: all 0.1s ease;
+    }
+
+    .recording-indicator.processing {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #3498db !important;
+      animation: processingPulse 0.8s ease-in-out infinite;
+      transform-origin: center;
+    }
+
+    .recording-indicator.complete {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #2ecc71;
+      animation: completePulse 0.4s cubic-bezier(0.2, 0, 0.38, 2.55);
+    }
+
+    .transcript {
+      margin-top: 10px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1.5;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      -webkit-app-region: no-drag;
+      position: relative;
+      user-select: text;
+      -webkit-user-select: text;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .transcript.visible {
+      opacity: 1;
+    }
+
+    .transcript-section {
+      padding: 16px;
+      background: #2a2a2a;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      min-height: 60px;
+    }
+
+    .transcript-section span {
+      opacity: 0;
+      transition: opacity 0.2s cubic-bezier(0.4, 0.0, 0.2, 1);
+      display: inline-block;
+      margin-right: 2px;
+    }
+
+    .transcript-section span.visible {
+      opacity: 1;
+    }
+
+    .action-plan-section {
+      margin-top: 16px;
+      padding: 16px;
+      background: #2a2a2a;
+      border-radius: 6px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      border-left: 2px solid #4CAF50;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      max-height: 300px;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      min-height: 60px;
+    }
+
+    .action-plan-header {
+      font-weight: bold;
+      color: #4CAF50;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .action-plan-content {
+      color: #e0e0e0;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      padding: 8px 0;
+    }
+
+    .copy-button {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      background: transparent;
+      border: none;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      z-index: 10;
+      opacity: 1;
+    }
+
+    .copy-button svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .copy-button:hover {
+      color: #888;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .copy-button:active {
+      transform: scale(0.95);
+    }
+
+    .copy-button.copied {
+      color: #4CAF50;
+    }
+
+    .hint {
+      position: absolute;
+      bottom: 15px;
+      right: 15px;
+      font-size: 12px;
+      color: #666;
+    }
+
+    @keyframes pulse {
+      0% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.5;
+      }
+      100% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes processingPulse {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.3);
+        opacity: 0.7;
+      }
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes completePulse {
+      0% {
+        transform: scaleX(1);
+        opacity: 0.7;
+      }
+      50% {
+        transform: scaleX(2.5);
+        opacity: 1;
+      }
+      65% {
+        transform: scaleX(0.9);
+        opacity: 0.9;
+      }
+      100% {
+        transform: scaleX(1);
+        opacity: 1;
+      }
+    }
+
+    .transcript-text {
+      margin-bottom: 16px;
+      padding: 12px;
+      background: #2a2a2a;
+      border-radius: 6px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    
+    .transcript-text.visible {
+      opacity: 1;
+    }
+
+    .search-results {
+      margin-top: 24px;
+      padding: 12px;
+      background: #2a2a2a;
+      border-radius: 6px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      border-left: 2px solid #4CAF50;
+    }
+    
+    .search-results-header {
+      font-weight: bold;
+      color: #4CAF50;
+      margin-bottom: 8px;
+    }
+    
+    .search-results-content {
+      color: #e0e0e0;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    .search-answer {
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .sources-header {
+      font-weight: bold;
+      color: #888;
+      margin-bottom: 8px;
+    }
+    
+    .source-item {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 8px;
+      padding-left: 8px;
+      border-left: 2px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .source-title {
+      font-weight: bold;
+      color: #aaa;
+      margin-bottom: 4px;
+    }
+    
+    .source-content {
+      color: #888;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    /* Add styles for when window is being dragged */
+    .title-bar:active {
+      cursor: grabbing;
+    }
+
+    /* Add styles for disabled state */
+    .settings-item.disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .settings-item.disabled .toggle-label {
+      cursor: default;
+    }
+
+    .settings-item.disabled .toggle-slider {
+      background: #333;
+    }
+
+    .settings-item.disabled .toggle-label input:checked + .toggle-slider {
+      background: #2a5a2c;
+    }
+
+    .browser-result-section {
+      margin-top: 16px;
+      padding: 16px;
+      background: #2a2a2a;
+      border-radius: 6px;
+      border-left: 2px solid #4CAF50;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      max-height: 300px;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      min-height: 60px;
+    }
+
+    .browser-result-section.visible {
+      opacity: 1;
+    }
+
+    .browser-result-header {
+      display: flex;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .browser-result-title {
+      font-weight: bold;
+      color: #4CAF50;
+    }
+
+    .browser-result-content {
+      color: #e0e0e0;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      padding: 8px 0;
+    }
+
+    .browser-result-error {
+      border-left-color: #ff4444;
+    }
+
+    .browser-result-error .browser-result-title {
+      color: #ff4444;
+    }
+
+    .browser-result-gif {
+      margin-top: 12px;
+      max-width: 100%;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .settings-menu select,
+    .settings-menu input[type="password"] {
+      width: 100%;
+      padding: 4px 8px;
+      margin-top: 4px;
+      background: #1e1e1e;
+      border: 1px solid #444;
+      border-radius: 4px;
+      color: #e0e0e0;
+      font-size: 12px;
+    }
+
+    .settings-menu select {
+      cursor: pointer;
+    }
+
+    .error-message {
+      color: #ff4444;
+      background: rgba(255, 68, 68, 0.1);
+      padding: 12px;
+      border-radius: 4px;
+      margin: 8px 0;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="title-bar">
+    <div class="title-group">
+      <div id="recording-indicator" class="recording-indicator"></div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-button" id="settings-button">⚙️</div>
+    </div>
+    <div class="close-button" id="close-button">✕</div>
+  </div>
+  <div class="container" id="main-content">
+    <div id="transcript" class="transcript">
+      <div id="transcript-container" class="transcript-container">
+        <button id="copy-button" class="copy-button">Copy</button>
+        <!-- Transcript section will be dynamically inserted here -->
+      </div>
+    </div>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>

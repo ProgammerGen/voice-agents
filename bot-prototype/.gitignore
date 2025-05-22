@@ -1,0 +1,45 @@
+# Node
+node_modules/
+npm-debug.log
+yarn-debug.log
+yarn-error.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+*.wav
+
+# Electron
+!electron-app/build/entitlements.mac.plist
+dist/
+build/
+electron-app/build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db 
+
+python-backend/eva.log
+python-backend/agent_history.gif
+electron-app/python-build/
+electron-app/python-dist/
+
+# Environment files
+python-backend/.env
+!python-backend/.env.example
+
+# Exclude other config files you don't want to distribute
+python-backend/planner_config.json
+
+electron-app/*.log
+electron-app/resources/windows_paste.node
+.qodo
