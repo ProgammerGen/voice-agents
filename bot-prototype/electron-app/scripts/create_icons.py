@@ -1,4 +1,3 @@
-# Development commit 0
 from PIL import Image
 import os
 from pathlib import Path
