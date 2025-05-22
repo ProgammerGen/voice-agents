@@ -1,3 +1,4 @@
+<!-- Development commit 0 -->
 Below is a comprehensive, step‐by‐step development plan for building an Electron-based voice-controlled browser automation app. This plan leverages the concepts behind the browser-use library, the Perplexity API for natural language action planning, and a voice-to-text engine (e.g., Whisper ASR). You can adjust or expand the plan to suit your team’s workflow and priorities.
 
 Step 1: Requirements & Planning

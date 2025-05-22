@@ -1,3 +1,4 @@
+// Development commit 0
 const { ipcRenderer } = require('electron');
 
 // Add function to sync settings with main process
